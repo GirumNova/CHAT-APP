@@ -1,3 +1,4 @@
+// client/src/api/socket.js
 import { io } from "socket.io-client";
 import api from "./axios";
 

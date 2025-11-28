@@ -36,6 +36,7 @@ export const uploadAvatar = async (req, res) => {
     // Add new avatar to array
     const newAvatar = {
       url: uploadResult.secure_url,
+      publicId: uploadResult.public_id, // Store public ID for future reference (new changed)
       isCurrent: true,
       uploadedAt: new Date(),
     };

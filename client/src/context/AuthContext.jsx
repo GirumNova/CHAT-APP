@@ -1,3 +1,4 @@
+// client/src/context/AuthContext.jsx
 import { createContext, useState, useEffect, useRef } from "react";
 import api from "../api/axios";
 import { initializeSocket, disconnectSocket, getSocket } from "../api/socket";

@@ -34,7 +34,8 @@ export const signup = async (req, res) => {
     });
 
     res.status(201).json({
-      user: { id: newUser._id, name, username, email }
+      user: { id: newUser._id, name, username, email },
+      token
     });
   } catch (error) {
     console.error(error);
@@ -68,7 +69,8 @@ export const login = async (req, res) => {
     });
 
     res.status(200).json({
-      user: { id: user._id, name: user.name, username: user.username, email: user.email }
+      user: { id: user._id, name: user.name, username: user.username, email: user.email },
+      token
     });
   } catch (error) {
     console.error(error);

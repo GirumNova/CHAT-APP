@@ -1,45 +1,63 @@
 import User from "../../../models/User.js";
 import cloudinary from "../../../config/cloudinary.js";
 
+/**
+ * DELETE /avatars/:avatarId
+ * Deletes an avatar for the authenticated user
+ */
 export const deleteAvatar = async (req, res) => {
   try {
     const { avatarId } = req.params;
-    if (!avatarId) return res.status(400).json({ message: "Avatar ID required" });
+
+    if (!avatarId) {
+      return res.status(400).json({ success: false, message: "Avatar ID required" });
+    }
 
     const user = await User.findById(req.userId);
-    if (!user) return res.status(404).json({ message: "User not found" });
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
 
     // Find the avatar to delete
     const avatarToDelete = user.profile.avatars.id(avatarId);
     if (!avatarToDelete) {
-      return res.status(404).json({ message: "Avatar not found" });
+      return res.status(404).json({ success: false, message: "Avatar not found" });
     }
 
-    // Don't allow deleting if it's the only avatar
+    // Prevent deleting the only avatar
     if (user.profile.avatars.length === 1) {
-      return res.status(400).json({ message: "Cannot delete the only avatar" });
+      return res.status(400).json({ success: false, message: "Cannot delete the only avatar" });
     }
 
-    // Extract public_id from Cloudinary URL for deletion
-    const url = avatarToDelete.url;
-    const publicIdMatch = url.match(/\/(?:v\d+\/)?([^\/]+)\.[^.]+$/);
-    if (publicIdMatch) {
-      const publicId = `avatars/${publicIdMatch[1]}`;
+    // Extract public_id for Cloudinary deletion
+    let publicId = null;
+    try {
+      const urlObj = avatarToDelete.url.startsWith("http") ? new URL(avatarToDelete.url) : { pathname: avatarToDelete.url };
+      const parts = urlObj.pathname.split("/");
+      publicId = parts.slice(-2).join("/").replace(/\.[^/.]+$/, ""); // avatars/abc123
+    } catch (err) {
+      console.warn("Could not parse Cloudinary public ID, skipping Cloudinary deletion", err);
+    }
+
+    // Attempt Cloudinary deletion
+    if (publicId) {
       try {
-        await cloudinary.uploader.destroy(publicId);
+        const result = await cloudinary.uploader.destroy(publicId);
+        if (result.result !== "ok" && result.result !== "not found") {
+          console.warn("Cloudinary deletion returned unexpected result:", result);
+        }
       } catch (cloudinaryErr) {
         console.error("Error deleting from Cloudinary:", cloudinaryErr);
-        // Continue with database deletion even if Cloudinary deletion fails
       }
     }
 
     const wasCurrent = avatarToDelete.isCurrent;
 
-    // Remove avatar from array
-    user.profile.avatars.id(avatarId).deleteOne();
+    // Remove avatar from array explicitly
+    user.profile.avatars = user.profile.avatars.filter(a => a._id.toString() !== avatarId);
     user.profile.avatarCount = user.profile.avatars.length;
 
-    // If deleted avatar was current, set the first remaining avatar as current
+    // If deleted avatar was current, set first remaining as current
     if (wasCurrent && user.profile.avatars.length > 0) {
       user.profile.avatars[0].isCurrent = true;
     }
@@ -47,11 +65,12 @@ export const deleteAvatar = async (req, res) => {
     await user.save();
 
     res.json({
+      success: true,
       message: "Avatar deleted successfully",
-      avatarCount: user.profile.avatarCount,
+      data: { avatarCount: user.profile.avatarCount, currentAvatar: user.profile.avatars.find(a => a.isCurrent) || null },
     });
   } catch (err) {
-    console.error("Error deleting avatar:", err);
-    res.status(500).json({ message: "Server error while deleting avatar" });
+    console.error("Server error while deleting avatar:", err);
+    res.status(500).json({ success: false, message: "Server error while deleting avatar" });
   }
 };

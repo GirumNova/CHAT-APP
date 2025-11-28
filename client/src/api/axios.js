@@ -1,3 +1,4 @@
+// client/src/api/axios.js
 import axios from "axios";
 
 const api = axios.create({
@@ -22,5 +23,12 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+  // ✅ Add the functions we need
+  export const fetchMe = (userId) =>
+    api.get(`/users/me`, { headers: { "x-user-id": userId } })
+      .then(res => res.data);
 
+  export const fetchFriends = (userId) =>
+    api.get(`/friends`, { headers: { "x-user-id": userId } })
+      .then(res => res.data);
 export default api;

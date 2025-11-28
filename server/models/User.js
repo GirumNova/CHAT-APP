@@ -1,3 +1,4 @@
+// server/models/User.js
 import mongoose from "mongoose";
 
 const UserSchema = new mongoose.Schema({
@@ -9,6 +10,7 @@ const UserSchema = new mongoose.Schema({
     avatars: [
       {
         url: { type: String, required: true },
+        publicId: { type: String, required: true }, // New field for Cloudinary public ID
         isCurrent: { type: Boolean, default: false },
         uploadedAt: { type: Date, default: Date.now }
       }

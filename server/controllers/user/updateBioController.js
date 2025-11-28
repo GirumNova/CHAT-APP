@@ -1,3 +1,4 @@
+// server/controllers/user/updateUsernameController.js
 import User from "../../models/User.js";
 
 /**
