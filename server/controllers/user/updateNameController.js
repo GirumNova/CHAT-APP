@@ -19,18 +19,36 @@ export const updateName = async (req, res) => {
       return res.status(400).json({ message: "Please provide a name or username to update" });
     }
 
-    // Prevent username conflicts
+    // Validate and prevent username conflicts
+    let trimmedUsername = null;
     if (username) {
-      const existingUser = await User.findOne({ username });
-      if (existingUser && existingUser._id.toString() !== req.userId) {
+      trimmedUsername = username.trim();
+      
+      // Validate username format: must start with @, followed by 2-19 letters/numbers
+      const usernameRegex = /^@[A-Za-z0-9]{2,19}$/;
+      if (!usernameRegex.test(trimmedUsername)) {
+        return res.status(400).json({
+          message: "Username must start with @ and can contain only letters and numbers. Example: @Ayaya12",
+        });
+      }
+
+      // Check if username is already taken
+      const existingUser = await User.findOne({
+        username: { $regex: new RegExp(`^${trimmedUsername}$`, "i") },
+        _id: { $ne: req.userId },
+      });
+      if (existingUser) {
         return res.status(409).json({ message: "Username already taken" });
       }
     }
 
-    // Update user document
+    // Update user document (use validated trimmed username if provided)
     const updatedUser = await User.findByIdAndUpdate(
       req.userId,
-      { ...(name && { name }), ...(username && { username }) },
+      { 
+        ...(name && { name: name.trim() }), 
+        ...(trimmedUsername && { username: trimmedUsername }) 
+      },
       { new: true, runValidators: true, select: "-passwordHash" }
     );
 

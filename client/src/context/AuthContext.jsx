@@ -7,32 +7,32 @@ export const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true); // Loading state
+  const [loading, setLoading] = useState(true); // Loading state it was true before
   const [socket, setSocket] = useState(null);
   const socketInitialized = useRef(false);
 
   // Initialize Socket.IO when user is authenticated
-  useEffect(() => {
-    const connectSocket = async () => {
-      if (user && !socketInitialized.current) {
-        try {
-          socketInitialized.current = true;
-          const socketInstance = await initializeSocket();
-          setSocket(socketInstance);
-        } catch (error) {
-          console.error("Failed to initialize Socket.IO:", error);
-          socketInitialized.current = false;
-        }
-      } else if (!user && socketInitialized.current) {
-        // Disconnect socket when user logs out
-        disconnectSocket();
-        setSocket(null);
-        socketInitialized.current = false;
-      }
-    };
+  // useEffect(() => {
+  //   const connectSocket = async () => {
+  //     if (user && !socketInitialized.current) {
+  //       try {
+  //         socketInitialized.current = true;
+  //         const socketInstance = await initializeSocket();
+  //         setSocket(socketInstance);
+  //       } catch (error) {
+  //         console.error("Failed to initialize Socket.IO:", error);
+  //         socketInitialized.current = false;
+  //       }
+  //     } else if (!user && socketInitialized.current) {
+  //       // Disconnect socket when user logs out
+  //       disconnectSocket();
+  //       setSocket(null);
+  //       socketInitialized.current = false;
+  //     }
+  //   };
 
-    connectSocket();
-  }, [user]);
+  //   connectSocket();
+  // }, [user]);
 
   // Login function - accepts user object
   const login = (userData) => {
@@ -93,9 +93,56 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  useEffect(() => {
-    fetchUser();
-  }, []);
+
+  // Run once on mount to fetch the user // this part never removed
+useEffect(() => {
+  const initializeAuth = async () => {
+    await fetchUser(); // hydrate user state from backend
+  };
+  initializeAuth();
+}, []);
+
+// Initialize or disconnect socket whenever user changes
+useEffect(() => {
+  const connectSocket = async () => {
+    if (user && !socketInitialized.current) {
+      try {
+        socketInitialized.current = true;
+        const socketInstance = await initializeSocket();
+        setSocket(socketInstance);
+      } catch (error) {
+        console.error("Failed to initialize Socket.IO:", error);
+        socketInitialized.current = false;
+      }
+    } else if (!user && socketInitialized.current) {
+      disconnectSocket();
+      setSocket(null);
+      socketInitialized.current = false;
+    }
+  };
+
+  connectSocket();
+}, [user]);
+
+  // useEffect(() => {
+  //   const setupSocket = async () => {
+  //     if (user && !socketInitialized.current) {
+  //       try {
+  //         socketInitialized.current = true;
+  //         const socketInstance = await initializeSocket();
+  //         setSocket(socketInstance);
+  //       } catch (error) {
+  //         console.error("Socket init failed:", error);
+  //         socketInitialized.current = false;
+  //       }
+  //     } else if (!user && socketInitialized.current) {
+  //       disconnectSocket();
+  //       setSocket(null);
+  //       socketInitialized.current = false;
+  //     }
+  //   };
+  //   setupSocket();
+  // }, [user]);
 
   return (
     <AuthContext.Provider value={{ user, login, logout, fetchUser, loading, socket }}>

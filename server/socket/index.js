@@ -1,12 +1,25 @@
+// server/socket/index.js
 import { Server } from "socket.io";
 import User from "../models/User.js";
-import Message from "../models/Message.js";
 import { verifyJWT } from "../middleware/verifyToken.js";
 import { handleMessageEvents, handleTypingEvents } from "./events.js";
 
+/**
+ * Initialize Socket.IO server
+ * @param {http.Server} server - HTTP server instance
+ */
 export const initializeSocket = (server) => {
+  // Get allowed origins from environment variable or use default
+  const allowedOrigins = process.env.CLIENT_URL 
+    ? process.env.CLIENT_URL.split(",").map(url => url.trim())
+    : ["http://localhost:5173"];
+
   const io = new Server(server, {
-    cors: { origin: "*", methods: ["GET", "POST"] },
+    cors: { 
+      origin: allowedOrigins,
+      methods: ["GET", "POST"],
+      credentials: true,
+    },
   });
 
   const onlineUsers = new Map();
@@ -14,11 +27,15 @@ export const initializeSocket = (server) => {
   // Authenticate each socket connection
   io.use((socket, next) => {
     const token = socket.handshake.auth?.token;
-    if (!token) return next(new Error("Authentication error"));
+    if (!token) {
+      return next(new Error("Authentication error"));
+    }
+    
     const result = verifyJWT(token);
     if (!result.success) {
       return next(new Error("Authentication error"));
     }
+    
     socket.userId = result.userId;
     next();
   });
@@ -28,7 +45,11 @@ export const initializeSocket = (server) => {
     onlineUsers.set(userId, socket.id);
 
     // Mark user online and notify others
-    User.findByIdAndUpdate(userId, { onlineStatus: true }).exec();
+    User.findByIdAndUpdate(userId, { 
+      onlineStatus: true,
+      lastSeen: new Date(),
+    }).exec();
+    
     io.emit("update_user_status", { userId, onlineStatus: true });
 
     console.log(`User connected: ${userId}`);
@@ -47,4 +68,6 @@ export const initializeSocket = (server) => {
       console.log(`User disconnected: ${userId}`);
     });
   });
+
+  return io;
 };

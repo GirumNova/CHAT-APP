@@ -32,39 +32,23 @@
 // client/src/App.jsx
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { AuthProvider, AuthContext } from "./context/AuthContext";
+import { AuthProvider } from "./context/AuthContext";
 
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import Chat from "./pages/Chat";
 import EditProfilePage from "./pages/EditProfilePage";
 
-function ProtectedRoute({ children }) {
-  const { user, loading } = React.useContext(AuthContext);
-
-  // While checking authentication
-  if (loading) {
-    return (
-      <div className="h-screen flex items-center justify-center">
-        Loading...
-      </div>
-    );
-  }
-
-  return user ? children : <Navigate to="/login" replace />;
-}
-
-function PublicRoute({ children }) {
-  const { user } = React.useContext(AuthContext);
-  return user ? <Navigate to="/" replace /> : children;
-}
+import { ProtectedRoute, PublicRoute } from "./routes/RouteWrappers";
 
 export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          {/* protected pages */}
+          {/* Protected pages */}
           <Route
             path="/"
             element={
@@ -73,7 +57,6 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-
           <Route
             path="/edit-profile"
             element={
@@ -83,24 +66,11 @@ export default function App() {
             }
           />
 
-          {/* public pages */}
-          <Route
-            path="/login"
-            element={
-              <PublicRoute>
-                <Login />
-              </PublicRoute>
-            }
-          />
-
-          <Route
-            path="/signup"
-            element={
-              <PublicRoute>
-                <Signup />
-              </PublicRoute>
-            }
-          />
+          {/* Public pages (always accessible) */}
+          <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
+          <Route path="/signup" element={<PublicRoute><Signup /></PublicRoute>} />
+          <Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
+          <Route path="/reset-password" element={<PublicRoute><ResetPassword /></PublicRoute>} />
 
           {/* fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -109,4 +79,6 @@ export default function App() {
     </AuthProvider>
   );
 }
+
+
 

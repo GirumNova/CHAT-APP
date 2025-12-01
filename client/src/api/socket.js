@@ -4,6 +4,9 @@ import api from "./axios";
 
 let socket = null;
 
+// Get Socket.IO server URL from environment variable or use default
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "http://localhost:4000";
+
 /**
  * Initialize Socket.IO connection with authentication
  * @returns {Promise<Socket>} Socket instance
@@ -24,7 +27,7 @@ export const initializeSocket = async () => {
     }
 
     // Connect to Socket.IO server
-    socket = io("http://localhost:5000", {
+    socket = io(SOCKET_URL, {
       auth: {
         token: token,
       },
@@ -82,4 +85,3 @@ export const disconnectSocket = () => {
 };
 
 export default { initializeSocket, getSocket, disconnectSocket };
-

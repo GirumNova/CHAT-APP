@@ -6,23 +6,28 @@ import {
   updateName,
   updateBio,
   updateUsername,
-  updateAvatar,
-  upload,
+  searchUsers,
 } from "../controllers/userController.js";
-import { searchUsers } from "../controllers/userController.js";
 import { addFriend } from "../controllers/user/addFriendController.js";
-
+import { getContacts } from "../controllers/user/getContactsController.js";
 
 const router = express.Router();
 
+// Get current user profile
 router.get("/me", verifyToken, getMe);
+
+// Update profile fields
 router.put("/me/name", verifyToken, updateName);
 router.put("/me/bio", verifyToken, updateBio);
 router.put("/me/username", verifyToken, updateUsername);
-router.put("/me/avatar", verifyToken, upload.single("avatar"), updateAvatar);
-// Add search route
+
+// Search users
 router.get("/search", verifyToken, searchUsers);
-// Add friend route
+
+// Get contacts (friends list)
+router.get("/contacts", verifyToken, getContacts);
+
+// Add friend
 router.post("/friends/:userId", verifyToken, addFriend);
 
 export default router;

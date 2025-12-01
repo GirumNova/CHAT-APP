@@ -1,3 +1,4 @@
+// server/controllers/user/avatar/deleteAvatarController.js
 import User from "../../../models/User.js";
 import cloudinary from "../../../config/cloudinary.js";
 
@@ -29,17 +30,25 @@ export const deleteAvatar = async (req, res) => {
       return res.status(400).json({ success: false, message: "Cannot delete the only avatar" });
     }
 
-    // Extract public_id for Cloudinary deletion
-    let publicId = null;
-    try {
-      const urlObj = avatarToDelete.url.startsWith("http") ? new URL(avatarToDelete.url) : { pathname: avatarToDelete.url };
-      const parts = urlObj.pathname.split("/");
-      publicId = parts.slice(-2).join("/").replace(/\.[^/.]+$/, ""); // avatars/abc123
-    } catch (err) {
-      console.warn("Could not parse Cloudinary public ID, skipping Cloudinary deletion", err);
+    // Get publicId from stored field (preferred) or extract from URL
+    let publicId = avatarToDelete.publicId;
+    
+    // Fallback: extract from URL if publicId not stored
+    if (!publicId && avatarToDelete.url) {
+      try {
+        const urlObj = new URL(avatarToDelete.url);
+        const parts = urlObj.pathname.split("/");
+        // Extract public_id from Cloudinary URL format
+        const folderIndex = parts.indexOf("avatars");
+        if (folderIndex !== -1 && parts.length > folderIndex + 1) {
+          publicId = parts.slice(folderIndex, -1).join("/"); // Get path without extension
+        }
+      } catch (err) {
+        console.warn("Could not parse Cloudinary public ID from URL", err);
+      }
     }
 
-    // Attempt Cloudinary deletion
+    // Attempt Cloudinary deletion if publicId is available
     if (publicId) {
       try {
         const result = await cloudinary.uploader.destroy(publicId);
@@ -48,12 +57,13 @@ export const deleteAvatar = async (req, res) => {
         }
       } catch (cloudinaryErr) {
         console.error("Error deleting from Cloudinary:", cloudinaryErr);
+        // Continue with database deletion even if Cloudinary deletion fails
       }
     }
 
     const wasCurrent = avatarToDelete.isCurrent;
 
-    // Remove avatar from array explicitly
+    // Remove avatar from array
     user.profile.avatars = user.profile.avatars.filter(a => a._id.toString() !== avatarId);
     user.profile.avatarCount = user.profile.avatars.length;
 
@@ -67,7 +77,10 @@ export const deleteAvatar = async (req, res) => {
     res.json({
       success: true,
       message: "Avatar deleted successfully",
-      data: { avatarCount: user.profile.avatarCount, currentAvatar: user.profile.avatars.find(a => a.isCurrent) || null },
+      data: { 
+        avatarCount: user.profile.avatarCount, 
+        currentAvatar: user.profile.avatars.find(a => a.isCurrent) || null 
+      },
     });
   } catch (err) {
     console.error("Server error while deleting avatar:", err);

@@ -1,9 +1,12 @@
 // client/src/api/axios.js
 import axios from "axios";
 
+// Get API base URL from environment variable or use default
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
+
 const api = axios.create({
-  baseURL: "http://localhost:4000/api", // your backend base URL
-  withCredentials: true, // set true if using cookies
+  baseURL: API_BASE_URL,
+  withCredentials: true, // Required for HTTP-only cookies
 });
 
 // Response interceptor for handling authentication errors
@@ -23,12 +26,5 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
-  // ✅ Add the functions we need
-  export const fetchMe = (userId) =>
-    api.get(`/users/me`, { headers: { "x-user-id": userId } })
-      .then(res => res.data);
 
-  export const fetchFriends = (userId) =>
-    api.get(`/friends`, { headers: { "x-user-id": userId } })
-      .then(res => res.data);
 export default api;

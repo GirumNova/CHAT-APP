@@ -1,3 +1,4 @@
+// server/controllers/user/updateUsernameController.js
 import User from "../../models/User.js";
 
 /**
@@ -19,13 +20,14 @@ export const updateUsername = async (req, res) => {
     const trimmed = username.trim();
 
     // 2. Enforce allowed characters and length
-    const usernameRegex = /^[a-zA-Z0-9._-]{3,20}$/;
+    const usernameRegex = /^[a-zA-Z0-9@]{3,20}$/;
+
     if (!usernameRegex.test(trimmed)) {
       return res.status(400).json({
-        message:
-          "Username must be 3–20 characters long and contain only letters, numbers, dots, underscores, or hyphens",
+        message: "Username must be 3–20 characters long and contain only letters, numbers, or @ symbol.",
       });
     }
+    
 
     // 3. Check if username is already taken by another user
     const existingUser = await User.findOne({

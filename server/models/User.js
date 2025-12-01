@@ -3,7 +3,19 @@ import mongoose from "mongoose";
 
 const UserSchema = new mongoose.Schema({
   name: { type: String, required: true },
-  username: { type: String, required: true, unique: true },
+  username: { 
+    type: String, 
+    required: true, 
+    unique: true,
+    validate: {
+      validator: function(v) {
+        // Username must start with @ and contain only letters and numbers after @
+        // Total length: 3-20 characters (including @)
+        return /^@[A-Za-z0-9]{2,19}$/.test(v);
+      },
+      message: "Username must start with @ and can contain only letters and numbers. Example: @Ayaya12"
+    }
+  },
   email: { type: String, required: true, unique: true },
   passwordHash: { type: String, required: true },
   profile: {
@@ -23,6 +35,8 @@ const UserSchema = new mongoose.Schema({
   lastSeen: { type: Date, default: Date.now },
   friends: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   blocked: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+  resetToken: { type: String },
+  resetTokenExpiry: { type: Date },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
 });
