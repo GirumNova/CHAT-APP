@@ -1,3 +1,4 @@
+// server/routes/message.js
 import express from "express";
 import verifyToken from "../middleware/verifyToken.js";
 import { getMessages, sendMessage } from "../controllers/messageController.js";

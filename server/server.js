@@ -1,4 +1,3 @@
-// server/server.js
 import express from "express";
 import http from "http";
 import cors from "cors";
@@ -17,18 +16,20 @@ dotenv.config();
 const app = express();
 const server = http.createServer(app);
 
-// CORS configuration - use environment variables
 const allowedOrigins = process.env.CLIENT_URL 
   ? process.env.CLIENT_URL.split(",").map(url => url.trim())
   : ["http://localhost:5173"];
 
-app.use(cors({
-  origin: allowedOrigins,
-  credentials: true, // Important for sending cookies
-}));
-
 app.use(express.json());
 app.use(cookieParser());
+
+// ✅ Place CORS middleware here
+app.use(cors({
+  origin: allowedOrigins,
+  credentials: true,               // required to send cookies
+  allowedHeaders: ["Content-Type", "Authorization"],
+  exposedHeaders: ["set-cookie"],  // allow client to read set-cookie
+}));
 
 // Routes
 app.use("/api/auth", authRoutes);

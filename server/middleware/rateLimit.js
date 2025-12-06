@@ -1,3 +1,4 @@
+// server/middleware/rateLimit.js
 import rateLimit from "express-rate-limit";
 
 // Rate limiter for forgot password requests

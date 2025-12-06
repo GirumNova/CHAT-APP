@@ -114,9 +114,8 @@ export const logout = (req, res) => {
 export const getToken = (req, res) => {
   try {
     const token = req.cookies.token;
-    
     if (!token) {
-      return res.status(401).json({ message: "No token found" });
+      return res.status(401).json({ token: null, message: "No token found" });
     }
 
     // Verify token validity
