@@ -1,202 +1,150 @@
 // server/socket/events.js
-import sanitizeHtml from "sanitize-html";
-import Message from "../models/Message.js";
+import { MessageService } from "../services/messageService.js";
+import { getSocketService } from "../services/socketService.js";
+
+const REDIS_RATE_LIMIT_KEY_PREFIX = "chat_rate:"; // Redis key prefix for rate limiting
+
+/**
+ * Structured Logger Helper
+ */
+const logSocketEvent = (event, userId, meta = {}) => {
+  const timestamp = new Date().toISOString();
+  console.log(JSON.stringify({
+    timestamp,
+    service: "socket",
+    event,
+    userId,
+    ...meta
+  }));
+};
 
 /**
  * Handle message-related socket events
  * @param {Socket} socket - Socket instance
- * @param {Server} io - Socket.IO server instance
- * @param {Map} onlineUsers - Map of userId -> socketId(s)
+ * @param {Namespace} chatNamespace - (Deprecated in favor of SocketService, but kept for signature)
+ * @param {Map} onlineUsers - Map of userId -> Set(socketId) (per-node)
+ * @param {Map} rateLimitMap - Map of userId -> timestamps
+ * @param {number} MAX_MESSAGES 
+ * @param {number} TIME_INTERVAL 
+ * @param {Redis} redisRateLimit 
  */
-export const handleMessageEvents = (socket, io, onlineUsers) => {
+export const handleMessageEvents = (socket, chatNamespace, onlineUsers, rateLimitMap, MAX_MESSAGES, TIME_INTERVAL, redisRateLimit) => {
   const userId = socket.userId;
+  if (!userId) return;
 
-  // Join user's personal room (all devices)
-  socket.join(userId);
+  const socketService = getSocketService();
 
-  // --- Rate limiting map: userId -> array of timestamps ---
-  const messageTimestamps = new Map();
-
-  // --- Send any offline messages to this user ---
-  (async () => {
+  // --- Send message handler ---
+  socket.on("send_message", async ({ toUserId, content, type, conversationId, clientTempId }) => {
     try {
-      const undeliveredMessages = await Message.find({
-        receiverId: userId,
-        status: "sent",
-      }).sort({ timestamp: 1 });
-
-      if (undeliveredMessages.length > 0) {
-        undeliveredMessages.forEach(msg => socket.emit("receive_message", msg));
-
-        // Mark as delivered
-        await Message.updateMany(
-          { _id: { $in: undeliveredMessages.map(m => m._id) } },
-          { $set: { status: "delivered" } }
-        );
-
-        console.log(`Delivered ${undeliveredMessages.length} offline messages to ${userId}`);
-      }
-    } catch (err) {
-      console.error("Error delivering offline messages:", err);
-    }
-  })();
-
-  socket.on("send_message", async ({ toUserId, content, type }) => {
-    try {
-      // --- Validate message ---
-      if (!toUserId || !content || !["text", "image", "file"].includes(type)) {
-        return socket.emit("message_error", { error: "Invalid message data" });
-      }
-
-      // --- Sanitize message content ---
-      const cleanContent = sanitizeHtml(content, {
-        allowedTags: [],          // strip all HTML tags
-        allowedAttributes: {},    // strip all attributes
-        disallowedTagsMode: "escape",
-      }).trim();
-
-      if (!cleanContent) {
-        return socket.emit("message_error", { error: "Message content is empty after sanitization" });
-      }
-
-      // Create message with sanitized content
-      const newMessage = new Message({
+      // 1. Use Service to Create Message
+      const newMessage = await MessageService.createMessage({
         senderId: userId,
         receiverId: toUserId,
-        content: cleanContent,
-        type: type || "text",
-        status: "sent",
+        content,
+        type,
+        conversationId
       });
-      await newMessage.save();
 
+      // 2. Emit Updates via SocketService
+      // A. Update Conversation Lists
+      socketService.emitConversationUpdate(userId, toUserId, {
+        conversationId,
+        lastMessage: newMessage.content, // SanitizeHtml is done in service
+        lastMessageTime: newMessage.timestamp,
+        otherUserId: userId // For the receiver
+      });
 
-      // Emit to all devices of sender for confirmation
-      io.to(userId).emit("message_sent", newMessage);
+      // B. Confirm to Sender (namespace-level)
+      socketService.emitToUser(userId, "message_sent", { ...newMessage.toObject(), clientTempId });
 
-      // --- Room-based messaging / multi-device support ---
-      const recipientSockets = onlineUsers.get(toUserId); //
-      if (recipientSockets && recipientSockets.size > 0) {
-        newMessage.status = "delivered";
-        await newMessage.save();
+      // C. Send to Receiver (Real-time)
+      socketService.emitToUser(toUserId, "receive_message", newMessage);
 
-        // Emit to all devices of recipient
-        recipientSockets.forEach(socketId => {
-          io.to(socketId).emit("receive_message", newMessage);
-        });
+      logSocketEvent("send_message", userId, { toUserId, messageId: newMessage._id });
 
-        // Notify sender about delivery
-        io.to(userId).emit("message_delivered", { messageId: newMessage._id, toUserId });
-      } 
-      // else message remains "sent" until recipient connects
-
-      // If recipient offline, message remains "sent" until they connect
     } catch (err) {
       console.error("Message send error:", err);
-      io.to(userId).emit("message_error", { error: "Failed to send message" });
+      socket.emit("message_error", { error: err.message || "Failed to send message" });
+      logSocketEvent("send_message_error", userId, { error: err.message });
     }
   });
-  // --- Read receipts per message using bulkWrite ---
-    socket.on("read_message", async ({ fromUserId, messageIds }) => {
-      try {
-        // --- Build filter for messages to update ---
-        let filter = {
-          senderId: fromUserId,
-          receiverId: userId,
-          status: "delivered",
-        };
 
-        // If client sends specific message IDs, filter only those
-        if (Array.isArray(messageIds) && messageIds.length > 0) {
-          filter._id = { $in: messageIds };
-        }
+  // --- Read receipts ---
+  socket.on("read_message", async ({ fromUserId, messageIds }) => {
+    try {
+      const count = await MessageService.markMessagesAsRead(userId, fromUserId, messageIds);
 
-        // Find messages to mark as read
-        const messagesToUpdate = await Message.find(filter).select("_id");
-        if (messagesToUpdate.length === 0) return;
-
-        // Use bulkWrite for per-message update
-        const bulkOps = messagesToUpdate.map(msg => ({
-          updateOne: {
-            filter: { _id: msg._id },
-            update: { $set: { status: "read" } },
-          },
-        }));
-        const bulkResult = await Message.bulkWrite(bulkOps);
-
-        // Notify all sender devices
-        const senderSockets = onlineUsers.get(fromUserId);
-        if (senderSockets && senderSockets.size > 0) {
-          senderSockets.forEach(socketId => {
-            io.to(socketId).emit("messages_read", {
-              byUserId: userId,
-              messageIds: messagesToUpdate.map(msg => msg._id),
-              count: bulkResult.modifiedCount,
-            });
-          });
-        }
-
-        console.log(`User ${userId} read ${bulkResult.modifiedCount} messages from ${fromUserId}`);
-      } catch (err) {
-        console.error("Error updating message status:", err);
-        io.to(userId).emit("message_error", { error: "Failed to update message status" });
+      if (count > 0) {
+        socketService.emitMessagesRead(fromUserId, userId, messageIds);
+        logSocketEvent("read_message", userId, { fromUserId, count });
       }
-    });
-
-
-
-// --- Future improvement: Rate limiting / spam control ---
-    const rateLimitMap = new Map(); // userId -> array of timestamps
-    const MAX_MESSAGES = 300;         // max messages
-    const TIME_INTERVAL = 2000;     // per 2 seconds
-
-    // Wrap existing send_message event to include rate limiting
-    const originalSendMessageHandler = socket.listeners("send_message")[0];
-    socket.off("send_message"); // remove original temporarily
-
-    socket.on("send_message", async (data) => {
-      try {
-        const now = Date.now();
-
-        if (!rateLimitMap.has(userId)) rateLimitMap.set(userId, []);
-        const timestamps = rateLimitMap.get(userId);
-
-        // Remove old timestamps outside interval
-        while (timestamps.length && now - timestamps[0] > TIME_INTERVAL) {
-          timestamps.shift();
-        }
-
-        if (timestamps.length >= MAX_MESSAGES) {
-          return socket.emit("message_error", { error: `Rate limit exceeded: Max ${MAX_MESSAGES} messages per ${TIME_INTERVAL / 1000} seconds.` });
-        }
-
-        // Add current timestamp
-        timestamps.push(now);
-        rateLimitMap.set(userId, timestamps);
-
-        // Call original handler
-        originalSendMessageHandler(data);
-      } catch (err) {
-        console.error("Rate limit handler error:", err);
-      }
-    });
-
+    } catch (err) {
+      console.error("Error updating message status:", err);
+    }
+  });
 };
 
 /**
  * Handle typing indicator events
- * @param {Socket} socket - Socket instance
- * @param {Server} io - Socket.IO server instance
  */
-export const handleTypingEvents = (socket, io) => {
+export const handleTypingEvents = (socket) => {
   const userId = socket.userId;
+  if (!userId) return;
 
-  // Typing start event
+  const socketService = getSocketService();
+
   socket.on("typing_start", ({ toUserId }) => {
-    io.to(toUserId).emit("typing_start", { fromUserId: userId });
+    socketService.emitTyping(userId, toUserId, true);
   });
 
-  // Typing stop event
   socket.on("typing_stop", ({ toUserId }) => {
-    io.to(toUserId).emit("typing_stop", { fromUserId: userId });
+    socketService.emitTyping(userId, toUserId, false);
+  });
+};
+
+/**
+ * Handle WebRTC signaling events
+ */
+export const handleCallEvents = (socket) => {
+  const userId = socket.userId;
+  if (!userId) return;
+
+  const socketService = getSocketService();
+
+  // 1. Call Request (Offer)
+  socket.on("call_request", ({ toUserId, offer, isVideo }) => {
+    socketService.emitToUser(toUserId, "call_request", {
+      fromUserId: userId,
+      offer,
+      isVideo
+    });
+    logSocketEvent("call_request", userId, { toUserId, isVideo });
+  });
+
+  // 2. Call Answer
+  socket.on("call_answer", ({ toUserId, answer }) => {
+    socketService.emitToUser(toUserId, "call_answer", {
+      fromUserId: userId,
+      answer
+    });
+    logSocketEvent("call_answer", userId, { toUserId });
+  });
+
+  // 3. ICE Candidate
+  socket.on("ice_candidate", ({ toUserId, candidate }) => {
+    socketService.emitToUser(toUserId, "ice_candidate", {
+      fromUserId: userId,
+      candidate
+    });
+    // Optional: Log candidates? might be too noisy. Leaving out for now or debug level.
+  });
+
+  // 4. End Call / Reject
+  socket.on("call_end", ({ toUserId }) => {
+    socketService.emitToUser(toUserId, "call_end", {
+      fromUserId: userId
+    });
+    logSocketEvent("call_end", userId, { toUserId });
   });
 };

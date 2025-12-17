@@ -69,6 +69,31 @@ export default function InfoPanel({ selectedContact, isOpen, onClose }) {
     return null;
   }
 
+  /*
+    
+    App Backgrounds 
+      'bg-primary': '#1C1E21',     // Whole app background
+      'bg-secondary': '#282B2E',   // Panels, chat list, inputs
+      'bg-tertiary': '#2F3336',    // Headers, toolbars
+      'bg-hover': '#34383C',       // Hover states
+
+    Text 
+      'text-primary': '#FFFFFF',  // Main content
+      'text-secondary': '#D1D5DB',// Secondary text
+      'text-muted': '#A0A3A6',    // Timestamps, placeholders
+
+    Accent 
+      'accent-primary': '#00A3FF', // Send button, links, focus
+      'accent-hover': '#0090E6',
+      'accent-secondary': '#4DAEFF',
+
+    STATUS 
+      'status-online': '#10b981',
+      'status-danger': '#ef4444',
+
+    BORDERS 
+      'border-color': '#2F3336',
+  */
   return (
     <>
       {/* Overlay for mobile */}
@@ -83,18 +108,18 @@ export default function InfoPanel({ selectedContact, isOpen, onClose }) {
       <aside
         className={`
           fixed lg:static inset-y-0 right-0 z-50
-          w-[300px] bg-[#151518] border-l border-[rgba(255,255,255,0.08)]
+          w-full h-full bg-[#282B2E] border-l border-[#2F3336]
           flex flex-col
           transition-transform duration-300 ease-in-out
           ${isOpen ? "translate-x-0" : "translate-x-full"}
         `}
       >
         {/* Header */}
-        <div className="p-4 border-b border-[rgba(255,255,255,0.08)] flex items-center justify-between">
+        <div className="p-4 border-b border-[#2F3336] flex items-center justify-between">
           <h3 className="text-lg font-semibold text-[#FFFFFF]">Contact Info</h3>
           <button
             onClick={onClose}
-            className="lg:hidden p-2 text-[#FFFFFF] opacity-60 hover:opacity-100 hover:bg-[rgba(255,255,255,0.08)] rounded-lg transition-all duration-200"
+            className="lg:hidden p-2 text-[#FFFFFF] opacity-60 hover:opacity-100 hover:bg-[#2F3336] rounded-lg transition-all duration-200"
             aria-label="Close panel"
           >
             <FiX size={20} />
@@ -102,18 +127,18 @@ export default function InfoPanel({ selectedContact, isOpen, onClose }) {
         </div>
 
         {/* Profile Section */}
-        <div className="p-6 border-b border-[rgba(255,255,255,0.08)]">
+        <div className="p-6 border-b border-[#2F3336]">
           <div className="flex flex-col items-center text-center">
             {/* Avatar */}
             {typeof getContactAvatar(selectedContact) === "string" &&
-            getContactAvatar(selectedContact).startsWith("http") ? (
+              getContactAvatar(selectedContact).startsWith("http") ? (
               <img
                 src={getContactAvatar(selectedContact)}
                 alt={selectedContact.name || selectedContact.username}
-                className="w-24 h-24 rounded-full object-cover mb-4 border-2 border-[#00A3FF]"
+                className="w-24 h-24 rounded-full object-cover mb-4 border-2 border-[#FFFFFF]"
               />
             ) : (
-              <div className="w-24 h-24 rounded-full bg-[#00A3FF] flex items-center justify-center text-white text-3xl font-semibold mb-4 border-2 border-[#00A3FF]">
+              <div className="w-24 h-24 rounded-full bg-[#FFFFFF] flex items-center justify-center text-white text-3xl font-semibold mb-4 border-2 border-[#FFFFFF]">
                 {getContactAvatar(selectedContact)}
               </div>
             )}
@@ -122,16 +147,15 @@ export default function InfoPanel({ selectedContact, isOpen, onClose }) {
             <h3 className="text-xl font-semibold text-[#FFFFFF] mb-1">
               {selectedContact.name || selectedContact.username}
             </h3>
-            <p className="text-sm text-[#FFFFFF] opacity-60 mb-4">@{selectedContact.username}</p>
+            <p className="text-sm text-[#FFFFFF] mb-4">@{selectedContact.username}</p>
 
             {/* Online Status */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)]">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#2F3336] border border-[#FFFFFF]">
               <span
-                className={`w-2 h-2 rounded-full ${
-                  selectedContact.onlineStatus ? "bg-[#00A3FF]" : "bg-[#FFFFFF] opacity-40"
-                }`}
+                className={`w-2 h-2 rounded-full ${selectedContact.onlineStatus ? "bg-[#FFFFFF]" : "bg-[#FFFFFF] opacity-40"
+                  }`}
               ></span>
-              <span className="text-xs text-[#FFFFFF] opacity-80">
+              <span className="text-xs text-[#FFFFFF]">
                 {selectedContact.onlineStatus ? "Online" : "Offline"}
               </span>
             </div>
@@ -140,37 +164,37 @@ export default function InfoPanel({ selectedContact, isOpen, onClose }) {
 
         {/* Bio Section */}
         {selectedContact.bio && (
-          <div className="p-4 border-b border-[rgba(255,255,255,0.08)]">
-            <h4 className="text-xs font-semibold text-[#FFFFFF] opacity-60 mb-2 uppercase tracking-wide">Bio</h4>
-            <p className="text-sm text-[#FFFFFF] opacity-80">{selectedContact.bio}</p>
+          <div className="p-4 border-b border-[#2F3336]">
+            <h4 className="text-xs font-semibold text-[#FFFFFF] mb-2 uppercase tracking-wide">Bio</h4>
+            <p className="text-sm text-[#FFFFFF]">{selectedContact.bio}</p>
           </div>
         )}
 
         {/* Contact Info */}
-        <div className="p-4 border-b border-[rgba(255,255,255,0.08)]">
-          <h4 className="text-xs font-semibold text-[#FFFFFF] opacity-60 mb-3 uppercase tracking-wide">Contact Information</h4>
+        <div className="p-4 border-b border-[#2F3336]">
+          <h4 className="text-xs font-semibold text-[#FFFFFF] mb-3 uppercase tracking-wide">Contact Information</h4>
           <div className="space-y-2">
-            <div className="flex items-center gap-3 text-sm text-[#FFFFFF] opacity-80">
-              <FiMail size={16} className="opacity-60" />
+            <div className="flex items-center gap-3 text-sm text-[#FFFFFF]">
+              <FiMail size={16} className="text-[#FFFFFF]" />
               <span>{selectedContact.email || "Email not available"}</span>
             </div>
           </div>
         </div>
 
         {/* Actions */}
-        <div className="p-4 border-b border-[rgba(255,255,255,0.08)]">
-          <h4 className="text-xs font-semibold text-[#FFFFFF] opacity-60 mb-3 uppercase tracking-wide">Actions</h4>
+        <div className="p-4 border-b border-[#2F3336]">
+          <h4 className="text-xs font-semibold text-[#FFFFFF] mb-3 uppercase tracking-wide">Actions</h4>
           <div className="space-y-2">
             <button
               onClick={handleBlock}
-              className="w-full flex items-center gap-3 px-4 py-2.5 bg-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.12)] rounded-lg text-[#FFFFFF] transition-all duration-200 text-sm"
+              className="w-full flex items-center gap-3 px-4 py-2.5 bg-[#2F3336] hover:bg-[#2F3336] rounded-lg text-[#FFFFFF] transition-all duration-200 text-sm"
             >
               <FiSlash size={18} />
               <span>Block User</span>
             </button>
             <button
               onClick={handleClearChat}
-              className="w-full flex items-center gap-3 px-4 py-2.5 bg-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.12)] rounded-lg text-[#FFFFFF] transition-all duration-200 text-sm"
+              className="w-full flex items-center gap-3 px-4 py-2.5 bg-[#2F3336] hover:bg-[#2F3336] rounded-lg text-[#FFFFFF] transition-all duration-200 text-sm"
             >
               <FiTrash2 size={18} />
               <span>Clear Chat</span>
@@ -187,13 +211,13 @@ export default function InfoPanel({ selectedContact, isOpen, onClose }) {
 
         {/* Shared Media */}
         <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
-          <h4 className="text-xs font-semibold text-[#FFFFFF] opacity-60 mb-3 uppercase tracking-wide">Shared Media</h4>
+          <h4 className="text-xs font-semibold text-[#FFFFFF] mb-3 uppercase tracking-wide">Shared Media</h4>
           {loading ? (
             <div className="flex items-center justify-center h-32">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#00A3FF]"></div>
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#FFFFFF]"></div>
             </div>
           ) : sharedFiles.length === 0 ? (
-            <div className="text-center text-[#FFFFFF] opacity-60 text-sm py-8">
+            <div className="text-center text-[#FFFFFF] text-sm py-8">
               No shared media yet
             </div>
           ) : (
@@ -201,7 +225,7 @@ export default function InfoPanel({ selectedContact, isOpen, onClose }) {
               {sharedFiles.map((file, index) => (
                 <div
                   key={file._id || index}
-                  className="aspect-square bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] rounded-lg hover:bg-[rgba(255,255,255,0.12)] transition-all duration-200 cursor-pointer overflow-hidden"
+                  className="aspect-square bg-[#2F3336] border border-[#2F3336] rounded-lg hover:bg-[#2F3336] transition-all duration-200 cursor-pointer overflow-hidden"
                 >
                   {file.type === "image" ? (
                     <img

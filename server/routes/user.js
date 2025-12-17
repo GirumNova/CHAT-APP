@@ -1,15 +1,11 @@
 // server/routes/user.js
 import express from "express";
 import verifyToken from "../middleware/verifyToken.js";
-import {
-  getMe,
-  updateName,
-  updateBio,
-  updateUsername,
-  searchUsers,
-} from "../controllers/userController.js";
+import { getMe, updateName,  updateBio,  updateUsername,} from "../controllers/userController.js";
+
 import { addFriend } from "../controllers/user/addFriendController.js";
 import { getContacts } from "../controllers/user/getContactsController.js";
+import { searchUsers } from "../controllers/user/searchUsersController.js";
 
 const router = express.Router();
 

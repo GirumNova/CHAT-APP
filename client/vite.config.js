@@ -1,3 +1,4 @@
+// src/vite.config.js
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -15,4 +16,9 @@ export default defineConfig({
     react(),        // ✔ Correct
     tailwindcss(),  // ✔ Correct
   ],
+  server: {
+    host: '0.0.0.0',   // 🔥 REQUIRED
+    port: 5173,
+    strictPort: true,                 
+  },
 })

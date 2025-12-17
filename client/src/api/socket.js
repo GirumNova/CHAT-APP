@@ -3,84 +3,132 @@ import { io } from "socket.io-client";
 import api from "./axios";
 
 let socket = null;
+let reconnectTimeout = null;
 
-// Get Socket.IO server URL from environment variable or use default
+// Socket server URL
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "http://localhost:4000";
 
 /**
- * Initialize Socket.IO connection with authentication
+ * Initialize Socket.IO connection with JWT
+ * @param {function} onStatusChange - callback for connection status updates
  * @returns {Promise<Socket>} Socket instance
  */
-export const initializeSocket = async () => {
-  // If socket already exists and is connected, return it
-  if (socket?.connected) {
-    return socket;
-  }
+export const initializeSocket = async (onStatusChange = () => { }) => {
+  if (socket?.connected) return socket;
 
   try {
-    // Get token from backend endpoint
-    const tokenRes = await api.get("/auth/token");
-    const token = tokenRes.data.token;
+    let token = await getValidToken();
 
-    if (!token) {
-      throw new Error("No token received from server");
-    }
-
-    // Connect to Socket.IO server
-    socket = io(SOCKET_URL, {
-      auth: {
-        token: token,
-      },
-      transports: ["websocket", "polling"], // Fallback to polling if websocket fails
-      reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionAttempts: 5,
-      reconnectionDelayMax: 5000,
+    socket = io(`${SOCKET_URL}/chat`, {
+      auth: { token },
+      transports: ["websocket", "polling"],
+      reconnection: false, // we handle reconnection manually
     });
 
-    // Handle connection events
     socket.on("connect", () => {
       console.log("Socket.IO connected:", socket.id);
+      onStatusChange("connected");
+      clearTimeout(reconnectTimeout);
     });
 
     socket.on("disconnect", (reason) => {
-      console.log("Socket.IO disconnected:", reason);
+      console.warn("Socket.IO disconnected:", reason);
+      onStatusChange("disconnected");
+      // Only reconnect if not explicitly disconnected by server or client
+      if (reason !== "io server disconnect" && reason !== "io client disconnect") {
+        attemptReconnect(onStatusChange);
+      }
     });
 
-    socket.on("connect_error", (error) => {
-      console.error("Socket.IO connection error:", error);
-      // If authentication fails, clear socket
-      if (error.message === "Authentication error") {
-        socket = null;
+    socket.on("connect_error", async (error) => {
+      console.error("Socket.IO connect_error:", error.message || error);
+      const msg = error.message || "";
+      if (msg === "Authentication error" || msg === "INVALID_TOKEN" || msg === "NO_TOKEN") {
+        // Try refreshing token
+        try {
+          const newToken = await refreshToken();
+          socket.auth.token = newToken;
+          socket.connect();
+        } catch (err) {
+          console.error("Token refresh failed:", err);
+          // Fatal auth error: Do NOT reconnect
+          onStatusChange("auth_error");
+          // Ensure we don't hold a reference
+          socket = null;
+        }
+      } else {
+        attemptReconnect(onStatusChange);
       }
     });
 
     socket.on("error", (error) => {
       console.error("Socket.IO error:", error);
+      onStatusChange("error");
     });
 
     return socket;
-  } catch (error) {
-    console.error("Error initializing Socket.IO:", error);
-    throw error;
+  } catch (err) {
+    console.error("Error initializing socket:", err);
+    onStatusChange("init_error");
+    throw err;
   }
 };
 
 /**
- * Get current socket instance (if connected)
- * @returns {Socket|null} Socket instance or null
+ * Attempt reconnection with backoff
+ * @param {function} onStatusChange
  */
-export const getSocket = () => {
-  return socket?.connected ? socket : null;
+const attemptReconnect = (onStatusChange) => {
+  if (reconnectTimeout) return; // prevent multiple timeouts
+
+  reconnectTimeout = setTimeout(async () => {
+    reconnectTimeout = null;
+    console.log("Attempting to reconnect...");
+    onStatusChange("reconnecting");
+
+    try {
+      await initializeSocket(onStatusChange);
+    } catch (err) {
+      console.error("Reconnection attempt failed:", err);
+      attemptReconnect(onStatusChange);
+    }
+  }, 3000); // retry every 3 seconds
 };
 
 /**
- * Disconnect Socket.IO connection
+ * Get a valid token from backend
+ * @returns {Promise<string>}
+ */
+const getValidToken = async () => {
+  const res = await api.get("/auth/token");
+  if (!res?.data?.token) throw new Error("No token received from server");
+  return res.data.token;
+};
+
+/**
+ * Refresh token if expired
+ * @returns {Promise<string>}
+ */
+const refreshToken = async () => {
+  const res = await api.post("/auth/refresh"); // adjust according to your backend
+  if (!res?.data?.token) throw new Error("Failed to refresh token");
+  return res.data.token;
+};
+
+/**
+ * Get current socket instance if connected
+ * @returns {Socket|null}
+ */
+export const getSocket = () => (socket?.connected ? socket : null);
+
+/**
+ * Disconnect Socket.IO
  */
 export const disconnectSocket = () => {
   if (socket) {
     socket.disconnect();
     socket = null;
+    clearTimeout(reconnectTimeout);
   }
 };
 
